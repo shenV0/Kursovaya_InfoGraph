@@ -1,0 +1,89 @@
+# Инфографика — Worklog
+
+## Project: Инфографика как инструмент презентации аналитической информации
+
+---
+
+Task ID: 1
+Agent: main
+Task: Plan architecture and install dependencies
+
+Work Log:
+- Analyzed project requirements and designed SPA architecture
+- Installed xlsx (SheetJS) for CSV/Excel parsing and html2canvas for PNG export
+- Confirmed recharts was already installed in package.json
+
+Stage Summary:
+- All dependencies installed: xlsx, html2canvas, recharts
+- Architecture: Next.js 16 with App Router, single page application
+
+---
+Task ID: 2
+Agent: full-stack-developer
+Task: Create data analysis engine
+
+Work Log:
+- Created /src/lib/data-analysis.ts with full type system and analysis engine
+- Implemented detectColumnType() with heuristics for categorical, temporal, quantitative, identifier
+- Implemented analyzeColumns() with statistical analysis (min, max, mean, median, Q1, Q3, outliers via IQR)
+- Implemented recommendChart() with matrix-based recommendations referencing cognitive theories
+- Implemented calculateBoxPlotStats() and computeLieFactor()
+- Added Russian language theory comments throughout
+
+Stage Summary:
+- Core data analysis engine complete with 7 chart type recommendations
+- Each recommendation includes theory references (Бертен, Кливленд-Макгилл, Тафти, Уэр, Фью, Кайро)
+
+---
+Task ID: 2b
+Agent: main (direct)
+Task: Create demo data, theory annotations, and insights
+
+Work Log:
+- Created /src/lib/demo-data.ts with 3 built-in datasets (time series, categorical, correlation)
+- Created /src/lib/theory-annotations.ts with detailed theory annotations for each chart type
+- Created /src/lib/insights.ts with analytical insights generator using simple heuristics
+
+Stage Summary:
+- 3 demo datasets with theory notes in Russian
+- Theory annotations for 7 chart types with references to 6 theorists
+- Insights generator with trend detection, correlation analysis, outlier detection
+
+---
+Task ID: 3-6
+Agent: main (direct)
+Task: Create all UI components and main page
+
+Work Log:
+- Created /src/components/file-upload.tsx with drag-and-drop support
+- Created /src/components/data-preview.tsx with column type badges and statistics
+- Created /src/components/chart-renderer.tsx with all chart types (line, bar, stacked-bar, pie, scatter, boxplot, horizontal-bar)
+- Created /src/components/theory-panel.tsx for educational theory display
+- Created /src/components/settings-panel.tsx for chart configuration
+- Created /src/components/cognitive-load.tsx for cognitive load indicator
+- Created /src/components/insights-panel.tsx for analytical conclusions
+- Created /src/components/comparison-mode.tsx for file comparison
+- Created main page at /src/app/page.tsx with full SPA layout
+
+Stage Summary:
+- All UI components created and working
+- Lint passes without errors
+- 3 demo datasets load correctly with appropriate chart types
+
+---
+Task ID: bugfix
+Agent: main
+Task: Fix column type detection issues
+
+Work Log:
+- Fixed Russian month name detection (Янв, Фев, etc.) in isDateLike()
+- Fixed quantitative column misclassification: all-unique integer values (like sales data) were incorrectly identified as identifiers
+- Added refined heuristic: sequential small integers = identifiers, wide-range integers = quantitative
+- Fixed temporal + multiple quantitative columns recommendation (was falling to scatter, now correctly recommends line chart)
+
+Stage Summary:
+- Russian month abbreviations now correctly detected as temporal
+- Sales data (120, 135, 150...) now correctly detected as quantitative
+- Time series with multiple products now correctly recommends line chart
+
+---
