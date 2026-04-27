@@ -126,7 +126,7 @@ export function SettingsPanel({
                         </span>
                       )}
                       {isAlternative && !isRecommended && (
-                        <span className="text-muted-foreground text-[10px]">• Допустим</span>
+                        <span className="text-muted-foreground text-[10px]">• Возможный вариант</span>
                       )}
                     </span>
                   </SelectItem>

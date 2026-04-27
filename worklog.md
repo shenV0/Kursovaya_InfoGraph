@@ -116,3 +116,30 @@ Stage Summary:
 - Clickable header to return home
 - All changes tested and lint passes
 
+---
+Task ID: v3-fixes
+Agent: main
+Task: Fix demo artifacts and change "Допустим" to "Возможный вариант"
+
+Work Log:
+- Fixed critical bug in detectColumnType(): unique string columns (countries, industries, OS names) were misclassified as "identifier" instead of "categorical"
+  - Added heuristic 2: when uniqueRatio >= 0.5, check if strings are short (avg ≤30 chars), small cardinality (≤30 unique), and don't look like codes/UUIDs → classify as "categorical"
+- Fixed critical bug: integer quantitative data (like "days to sale") misclassified as "identifier"
+  - Tightened criteria: startsAtOneOrZero (0-1 instead of 0-10), stepIsExactlyOne (0.8-1.5 instead of 0.5-3), rangeMatchesCount (≤n+1 instead of ≤n×3)
+- Fixed critical bug: pattern ordering in recommendChart() - "categorical + 2+ quantitative → stacked-bar" now checked BEFORE "2+ quantitative → scatter"
+- Added identifier promotion in recommendChart() - small-cardinality identifier columns promoted to categorical for better chart recommendations
+- Fixed line chart grid bug: both showGrid=true and showGrid=false rendered the same grid - removed duplicate grid rendering
+- Fixed horizontal bar chart YAxis width from 80 to 120px for long country names
+- Fixed horizontal bar chart left margin from 80 to 130px
+- Fixed scatter chart and boxplot tooltip formatter TypeScript types (number → string | number)
+- Changed alternative chart type label from "Допустим" to "Возможный вариант" in settings panel
+- Updated "допустимо/допустима" → "возможный вариант/возможна" in user-facing theory descriptions
+- Verified all 6 demos produce correct chart type recommendations via automated test
+
+Stage Summary:
+- All 6 demos now correctly recommended: line ✅, bar ✅, scatter ✅, pie ✅, stacked-bar ✅, horizontal-bar ✅
+- Grid rendering bug fixed
+- Alternative chart labels changed from "Допустим" to "Возможный вариант"
+- TypeScript tooltip formatter types fixed
+- Lint passes without errors
+

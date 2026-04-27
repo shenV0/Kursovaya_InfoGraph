@@ -158,7 +158,6 @@ export function ChartRenderer({
         <LineChart data={chartData} margin={{ top: 10, right: 30, left: 10, bottom: 5 }}>
           {/* Тафти: минимальная сетка — только горизонтальные линии */}
           {showGrid && <CartesianGrid strokeDasharray="3 3" stroke={gridColor} horizontal vertical={false} />}
-          {!showGrid && <CartesianGrid strokeDasharray="3 3" stroke={gridColor} horizontal vertical={false} />}
           <XAxis
             dataKey={xCol}
             tick={{ fontSize: 10, fill: textColor }}
@@ -303,7 +302,7 @@ export function ChartRenderer({
   // ============================================================
   // Круговая диаграмма
   // Кливленд-Макгилл: угол — ранг 4 (низкая точность)
-  // Фью: допустима только при ≤3 секторов
+  // Фью: возможна только при ≤3 секторов
   // ============================================================
   const renderPieChart = () => {
     const quantitativeCol = columns.find(c => c.type === 'quantitative');
@@ -399,7 +398,7 @@ export function ChartRenderer({
               border: '1px solid ' + (isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'),
               background: isDark ? '#1F2937' : '#FFFFFF',
             }}
-            formatter={(value: number, name: string) => [value.toFixed(1), name === 'x' ? xCol : yCol]}
+            formatter={(value: string | number, name: string) => [typeof value === 'number' ? value.toFixed(1) : value, name === 'x' ? xCol : yCol]}
           />
           {/* Тафти: каждая точка — минимум чернил */}
           <Scatter
@@ -499,7 +498,7 @@ export function ChartRenderer({
                 border: '1px solid ' + (isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'),
                 background: isDark ? '#1F2937' : '#FFFFFF',
               }}
-              formatter={(value: number, name: string) => {
+              formatter={(value: string | number, name: string) => {
                 const labels: Record<string, string> = {
                   whiskerLow: 'Мин (ус)',
                   q1: 'Q1',
@@ -507,7 +506,7 @@ export function ChartRenderer({
                   q3: 'Q3',
                   whiskerHigh: 'Макс (ус)',
                 };
-                return [value.toFixed(1), labels[name] || name];
+                return [typeof value === 'number' ? value.toFixed(1) : value, labels[name] || name];
               }}
             />
             <Legend wrapperStyle={{ fontSize: 11 }} />
@@ -577,7 +576,7 @@ export function ChartRenderer({
         <BarChart
           data={sortedData}
           layout="vertical"
-          margin={{ top: 10, right: 30, left: 80, bottom: 5 }}
+          margin={{ top: 10, right: 30, left: 130, bottom: 5 }}
         >
           {showGrid && <CartesianGrid strokeDasharray="3 3" stroke={gridColor} horizontal={false} vertical />}
           <XAxis
@@ -593,7 +592,7 @@ export function ChartRenderer({
             tick={{ fontSize: 10, fill: textColor }}
             tickLine={false}
             axisLine={{ stroke: gridColor }}
-            width={80}
+            width={120}
           />
           <Tooltip
             contentStyle={{
