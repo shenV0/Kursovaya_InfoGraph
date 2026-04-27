@@ -5,6 +5,7 @@ import { ThemeProvider } from 'next-themes';
 import {
   BarChart3, BookOpen, Lightbulb, Brain, GitCompare,
   Settings, Download, Moon, Sun, Info, Sparkles, Home,
+  FileDown, FileSpreadsheet, ArrowDownToLine,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -251,6 +252,9 @@ function AppContent() {
                 </div>
               </div>
 
+              {/* Downloadable Files */}
+              <DownloadableFilesBlock />
+
               {/* Theory Reference */}
               <TheoryReferenceBlock />
             </div>
@@ -354,6 +358,191 @@ function AppContent() {
             </div>
           </div>
         </footer>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Блок загрузки файлов с примерами данных
+ */
+function DownloadableFilesBlock() {
+  const singleFiles = [
+    {
+      name: 'temperature_climate.csv',
+      label: '🌡️ Климат',
+      description: 'Температура и осадки по месяцам — рекомендуется линейный график',
+      chartType: 'line',
+    },
+    {
+      name: 'revenue_by_industry.csv',
+      label: '🏭 Отрасли',
+      description: 'Выручка по 10 отраслям — рекомендуется горизонтальная столбчатая (>8 кат.)',
+      chartType: 'horizontal-bar',
+    },
+    {
+      name: 'salary_experience.csv',
+      label: '💼 Зарплаты',
+      description: 'Зависимость зарплаты от стажа — рекомендуется точечная диаграмма',
+      chartType: 'scatter',
+    },
+    {
+      name: 'family_budget.csv',
+      label: '🏠 Бюджет',
+      description: 'Структура расходов семьи в % — рекомендуется столбчатая с накоплением (возможна круговая)',
+      chartType: 'stacked-bar',
+    },
+    {
+      name: 'it_department_costs.csv',
+      label: '💻 IT-расходы',
+      description: 'Расходы IT-отдела по статьям за 2 года — рекомендуется столбчатая с накоплением',
+      chartType: 'stacked-bar',
+    },
+    {
+      name: 'programming_languages.csv',
+      label: '⌨️ Языки',
+      description: 'Рейтинг 15 языков программирования — рекомендуется горизонтальная столбчатая',
+      chartType: 'horizontal-bar',
+    },
+    {
+      name: 'student_grades.csv',
+      label: '🎓 Оценки',
+      description: 'Баллы студентов по 3 группам — рекомендуется столбчатая (возможен ящик с усами)',
+      chartType: 'bar',
+    },
+    {
+      name: 'russia_regions.csv',
+      label: '🗺️ Регионы',
+      description: 'Население по 8 федеральным округам — рекомендуется столбчатая диаграмма',
+      chartType: 'bar',
+    },
+  ];
+
+  const comparisonPairs = [
+    {
+      name: 'Продажи 2023 vs 2024',
+      files: ['sales_2023.csv', 'sales_2024.csv'],
+      description: 'Сравнение помесячной выручки за два года',
+      icon: '📈',
+    },
+    {
+      name: 'Внешняя торговля (Импорт vs Экспорт)',
+      files: ['trade_import.csv', 'trade_export.csv'],
+      description: 'Сравнение объёмов импорта и экспорта по странам',
+      icon: '🚢',
+    },
+    {
+      name: 'Демография (Мужчины vs Женщины)',
+      files: ['demography_male.csv', 'demography_female.csv'],
+      description: 'Сравнение численности мужчин и женщин по возрастным группам',
+      icon: '👥',
+    },
+  ];
+
+  const handleDownload = (fileName: string) => {
+    const link = document.createElement('a');
+    link.href = `/data/${fileName}`;
+    link.download = fileName;
+    link.click();
+  };
+
+  const handleDownloadPair = (files: string[]) => {
+    files.forEach((file, idx) => {
+      setTimeout(() => {
+        const link = document.createElement('a');
+        link.href = `/data/${file}`;
+        link.download = file;
+        link.click();
+      }, idx * 500);
+    });
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Single files */}
+      <div>
+        <h3 className="text-sm font-medium mb-3 flex items-center gap-2">
+          <FileDown className="w-4 h-4" />
+          Файлы для загрузки в приложение
+        </h3>
+        <p className="text-[11px] text-muted-foreground mb-3">
+          Скачайте CSV-файл и загрузите его в приложение для автоматического построения инфографики
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          {singleFiles.map((file) => (
+            <Card
+              key={file.name}
+              className="hover:border-primary/40 hover:shadow-sm transition-all group"
+            >
+              <CardContent className="p-3">
+                <div className="flex items-center gap-2 mb-1.5">
+                  <span className="text-base">{file.label}</span>
+                  <Badge variant="outline" className="text-[9px] font-normal px-1.5 py-0">
+                    {file.chartType}
+                  </Badge>
+                </div>
+                <p className="text-[11px] text-muted-foreground leading-relaxed mb-2.5">
+                  {file.description}
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-full h-7 text-[11px] gap-1.5"
+                  onClick={() => handleDownload(file.name)}
+                >
+                  <ArrowDownToLine className="w-3 h-3" />
+                  Скачать CSV
+                </Button>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </div>
+
+      {/* Comparison pairs */}
+      <div>
+        <h3 className="text-sm font-medium mb-3 flex items-center gap-2">
+          <GitCompare className="w-4 h-4" />
+          Файлы для режима сравнения
+        </h3>
+        <p className="text-[11px] text-muted-foreground mb-3">
+          Скачайте пару файлов и загрузите их на вкладке «Сравнение» для сопоставления данных
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          {comparisonPairs.map((pair) => (
+            <Card
+              key={pair.name}
+              className="hover:border-primary/40 hover:shadow-sm transition-all"
+            >
+              <CardContent className="p-3">
+                <div className="flex items-center gap-2 mb-1.5">
+                  <span className="text-base">{pair.icon}</span>
+                  <span className="text-xs font-medium">{pair.name}</span>
+                </div>
+                <p className="text-[11px] text-muted-foreground leading-relaxed mb-2">
+                  {pair.description}
+                </p>
+                <div className="flex gap-1.5 mb-2.5">
+                  {pair.files.map((file) => (
+                    <span key={file} className="text-[10px] text-muted-foreground bg-muted/50 px-1.5 py-0.5 rounded flex items-center gap-1">
+                      <FileSpreadsheet className="w-2.5 h-2.5" />
+                      {file}
+                    </span>
+                  ))}
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-full h-7 text-[11px] gap-1.5"
+                  onClick={() => handleDownloadPair(pair.files)}
+                >
+                  <ArrowDownToLine className="w-3 h-3" />
+                  Скачать оба файла
+                </Button>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
       </div>
     </div>
   );

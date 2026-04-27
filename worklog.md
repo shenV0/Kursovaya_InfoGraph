@@ -143,3 +143,37 @@ Stage Summary:
 - TypeScript tooltip formatter types fixed
 - Lint passes without errors
 
+---
+Task ID: v4-downloadable-files
+Agent: main
+Task: Create downloadable CSV files for insertion and comparison
+
+Work Log:
+- Created 8 CSV files for single data upload in /public/data/:
+  - temperature_climate.csv (temporal + quantitative → line chart)
+  - revenue_by_industry.csv (10 categories → horizontal-bar)
+  - salary_experience.csv (2 quantitative → scatter)
+  - family_budget.csv (8 percentage categories → stacked-bar, pie possible)
+  - it_department_costs.csv (category + 4 quantitative → stacked-bar)
+  - programming_languages.csv (15 categories → horizontal-bar)
+  - student_grades.csv (3 groups + 1 quantitative → bar, boxplot possible)
+  - russia_regions.csv (8 categories + 1 quantitative → bar)
+- Created 3 pairs of CSV files for comparison mode:
+  - sales_2023.csv + sales_2024.csv (monthly revenue comparison)
+  - trade_import.csv + trade_export.csv (import vs export by country)
+  - demography_male.csv + demography_female.csv (male vs female population by age)
+- Added DownloadableFilesBlock component to home page with:
+  - "Файлы для загрузки в приложение" section with 8 cards + download buttons
+  - "Файлы для режима сравнения" section with 3 comparison pair cards
+  - Each file description notes the recommended chart type
+  - Download buttons trigger browser file download
+- Verified all 14 CSV files accessible via HTTP (200 status)
+- Verified all chart type recommendations match engine output
+- Updated chart type labels in download section to match actual recommendations
+
+Stage Summary:
+- 8 single-upload CSV files covering all major chart types
+- 3 comparison file pairs for comparison mode
+- Download section integrated into home page UI
+- All files accessible and downloadable from /data/ path
+
