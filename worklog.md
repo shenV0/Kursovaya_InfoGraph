@@ -87,3 +87,32 @@ Stage Summary:
 - Time series with multiple products now correctly recommends line chart
 
 ---
+Task ID: v2-updates
+Agent: main
+Task: User-requested UI/UX improvements
+
+Work Log:
+- Changed header to product name "InfoGraph" with subtitle "Автоматическое формирование инфографики"
+- Made header clickable to return to home page (button element with handleGoHome)
+- Added "Главная" button in header when data is loaded
+- Expanded demo datasets from 3 to 6: time series, categorical, correlation, pie, stacked-bar, horizontal-bar
+- Made demo data more realistic: internet store revenue, IT investments, real estate prices, mobile OS market share, IT company expenses, innovation index by country
+- Renamed theory block to "Справка по теоретическим принципам, в соответствии с которыми строится инфографика"
+- Expanded each theorist entry with detailed bullet points (4-8 per theorist)
+- Added "Как эти принципы реализованы в InfoGraph" section with 10 concrete implementation examples
+- Settings panel now shows ALL 7 chart types (not just recommended + alternatives)
+- Recommended types marked with ★ star icon and "Рекомендуем" label
+- Alternative types marked with "• Допустим" label
+- Added color palette selector with 5 palettes: Standard (ergonomic), Warm, Cool, Monochrome, Nature
+- Color palette preview with color dots in settings
+- Custom colors passed through to ChartRenderer component
+- Updated footer text
+
+Stage Summary:
+- 6 realistic demo datasets covering all chart types
+- Full theory reference with 6 expanded theorist entries
+- All chart types available in settings with recommended marking
+- Color palette customization with 5 presets
+- Clickable header to return home
+- All changes tested and lint passes
+

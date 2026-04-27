@@ -7,8 +7,46 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
-import { Settings, Sun, Moon, Save, RotateCcw } from 'lucide-react';
+import { Settings, Sun, Moon, Save, RotateCcw, Palette, Star } from 'lucide-react';
 import type { ChartType, ColumnInfo } from '@/lib/data-analysis';
+
+/** Все доступные типы графиков — пользователь может выбрать любой */
+const ALL_CHART_TYPES: ChartType[] = [
+  'line', 'bar', 'stacked-bar', 'pie', 'scatter', 'boxplot', 'horizontal-bar',
+];
+
+const chartTypeLabels: Record<ChartType, string> = {
+  line: '📈 Линейный график',
+  bar: '📊 Столбчатая диаграмма',
+  'stacked-bar': '📊 С накоплением',
+  pie: '🥧 Круговая диаграмма',
+  scatter: '⚬ Точечная диаграмма',
+  boxplot: '☐ Ящик с усами',
+  'horizontal-bar': '↔ Горизонтальная столбчатая',
+};
+
+const COLOR_PALETTES: Record<string, { name: string; colors: string[] }> = {
+  default: {
+    name: 'Стандартная (эргономическая)',
+    colors: ['#2C3E50', '#E67E22', '#27AE60', '#8E44AD', '#2980B9', '#C0392B', '#16A085', '#D35400'],
+  },
+  warm: {
+    name: 'Тёплая',
+    colors: ['#D35400', '#E74C3C', '#F39C12', '#E67E22', '#C0392B', '#A93226', '#CB4335', '#B7950B'],
+  },
+  cool: {
+    name: 'Холодная',
+    colors: ['#2980B9', '#1ABC9C', '#3498DB', '#2E86C1', '#2874A6', '#1A5276', '#148F77', '#117A65'],
+  },
+  monochrome: {
+    name: 'Монохромная',
+    colors: ['#2C3E50', '#34495E', '#5D6D7E', '#85929E', '#AEB6BF', '#D5D8DC', '#1C2833', '#566573'],
+  },
+  nature: {
+    name: 'Природная',
+    colors: ['#27AE60', '#2ECC71', '#1ABC9C', '#16A085', '#F1C40F', '#E67E22', '#D35400', '#C0392B'],
+  },
+};
 
 interface SettingsPanelProps {
   columns: ColumnInfo[];
@@ -26,22 +64,14 @@ interface SettingsPanelProps {
   onGridToggle: () => void;
   onReset: () => void;
   onSaveConfig: () => void;
+  customColors: string[] | null;
+  onColorsChange: (colors: string[] | null) => void;
 }
-
-const chartTypeLabels: Record<ChartType, string> = {
-  line: '📈 Линейный график',
-  bar: '📊 Столбчатая диаграмма',
-  'stacked-bar': '📊 Столбчатая с накоплением',
-  pie: '🥧 Круговая диаграмма',
-  scatter: '⚬ Точечная диаграмма',
-  boxplot: '☐ Ящик с усами',
-  'horizontal-bar': '📊 Горизонтальная столбчатая',
-};
 
 /**
  * Панель настроек инфографики.
- * Фью: настройки в пределах дозволенного —
- * только корректные преобразования, нарушающие принципы — запрещены.
+ * Пользователь может выбрать любой тип графика,
+ * но рекомендуемый отмечен звёздочкой.
  */
 export function SettingsPanel({
   columns,
@@ -59,11 +89,9 @@ export function SettingsPanel({
   onGridToggle,
   onReset,
   onSaveConfig,
+  customColors,
+  onColorsChange,
 }: SettingsPanelProps) {
-  const availableChartTypes: ChartType[] = [recommendedChartType, ...alternatives.filter(a => a !== recommendedChartType)];
-  // Deduplicate
-  const uniqueChartTypes = [...new Set(availableChartTypes)];
-
   return (
     <Card>
       <CardHeader className="pb-3">
@@ -73,7 +101,7 @@ export function SettingsPanel({
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        {/* Тип графика */}
+        {/* Тип графика — ВСЕ типы доступны */}
         <div className="space-y-1.5">
           <Label className="text-xs">Тип графика</Label>
           <Select
@@ -84,19 +112,32 @@ export function SettingsPanel({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {uniqueChartTypes.map((type) => (
-                <SelectItem key={type} value={type} className="text-xs">
-                  {chartTypeLabels[type]}
-                  {type === recommendedChartType && (
-                    <span className="ml-1 text-green-600">★</span>
-                  )}
-                </SelectItem>
-              ))}
+              {ALL_CHART_TYPES.map((type) => {
+                const isRecommended = type === recommendedChartType;
+                const isAlternative = alternatives.includes(type);
+                return (
+                  <SelectItem key={type} value={type} className="text-xs">
+                    <span className="flex items-center gap-1.5">
+                      {chartTypeLabels[type]}
+                      {isRecommended && (
+                        <span className="inline-flex items-center gap-0.5 text-green-600 text-[10px]">
+                          <Star className="w-3 h-3 fill-green-600" />
+                          Рекомендуем
+                        </span>
+                      )}
+                      {isAlternative && !isRecommended && (
+                        <span className="text-muted-foreground text-[10px]">• Допустим</span>
+                      )}
+                    </span>
+                  </SelectItem>
+                );
+              })}
             </SelectContent>
           </Select>
           {selectedChartType !== recommendedChartType && (
-            <p className="text-[10px] text-orange-600 dark:text-orange-400">
-              ⚠ Рекомендуемый тип: {chartTypeLabels[recommendedChartType]}
+            <p className="text-[10px] text-orange-600 dark:text-orange-400 flex items-center gap-1">
+              <Star className="w-3 h-3" />
+              Рекомендуемый тип: {chartTypeLabels[recommendedChartType]}
             </p>
           )}
         </div>
@@ -145,7 +186,53 @@ export function SettingsPanel({
 
         <Separator />
 
-        {/* Переключатели */}
+        {/* Цветовая палитра */}
+        <div className="space-y-2">
+          <Label className="text-xs flex items-center gap-1.5">
+            <Palette className="w-3.5 h-3.5" />
+            Цветовая палитра
+          </Label>
+          <Select
+            value={customColors ? Object.entries(COLOR_PALETTES).find(([, v]) =>
+              v.colors.join(',') === customColors.join(',')
+            )?.[0] || 'custom' : 'default'}
+            onValueChange={(key) => {
+              if (key === 'default') {
+                onColorsChange(null);
+              } else if (COLOR_PALETTES[key]) {
+                onColorsChange(COLOR_PALETTES[key].colors);
+              }
+            }}
+          >
+            <SelectTrigger className="h-8 text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {Object.entries(COLOR_PALETTES).map(([key, palette]) => (
+                <SelectItem key={key} value={key} className="text-xs">
+                  <span className="flex items-center gap-2">
+                    <span className="flex gap-0.5">
+                      {palette.colors.slice(0, 5).map((c, i) => (
+                        <span key={i} className="w-2.5 h-2.5 rounded-full inline-block" style={{ backgroundColor: c }} />
+                      ))}
+                    </span>
+                    {palette.name}
+                  </span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {/* Preview current colors */}
+          <div className="flex gap-1">
+            {(customColors || COLOR_PALETTES.default.colors).slice(0, 8).map((c, i) => (
+              <span key={i} className="w-5 h-5 rounded border border-border" style={{ backgroundColor: c }} />
+            ))}
+          </div>
+        </div>
+
+        <Separator />
+
+        {/* Switches */}
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <Label className="text-xs flex items-center gap-1.5">
@@ -162,7 +249,7 @@ export function SettingsPanel({
 
         <Separator />
 
-        {/* Действия */}
+        {/* Actions */}
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={onSaveConfig} className="flex-1 text-xs h-7">
             <Save className="w-3 h-3 mr-1" />

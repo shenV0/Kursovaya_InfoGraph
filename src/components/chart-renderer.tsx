@@ -52,6 +52,7 @@ interface ChartRendererProps {
   showGrid: boolean;
   onExport?: () => void;
   chartRef?: React.RefObject<HTMLDivElement | null>;
+  customColors?: string[] | null;
 }
 
 /**
@@ -74,8 +75,11 @@ export function ChartRenderer({
   showGrid,
   onExport,
   chartRef,
+  customColors,
 }: ChartRendererProps) {
-  const colors = isDark ? DARK_ERGONOMIC_COLORS : ERGONOMIC_COLORS;
+  // Используем кастомные цвета если заданы, иначе стандартные эргономические
+  const defaultColors = isDark ? DARK_ERGONOMIC_COLORS : ERGONOMIC_COLORS;
+  const colors = customColors || defaultColors;
   const textColor = isDark ? '#E5E7EB' : '#374151';
   const gridColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)';
   
