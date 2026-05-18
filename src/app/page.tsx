@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useCallback, useMemo, useRef } from 'react';
 import { ThemeProvider } from 'next-themes';
 import {
   BarChart3, BookOpen, Lightbulb, GitCompare,
@@ -25,6 +25,29 @@ import { ComparisonMode } from '@/components/comparison-mode';
 import { analyzeColumns, recommendChart, type ChartType, type ColumnInfo, type ChartRecommendation } from '@/lib/data-analysis';
 import { allDemos, type DemoDataset } from '@/lib/demo-data';
 
+function readInitialSettings() {
+  const fallback = {
+    isDark: false,
+    showGrid: false,
+    customColors: null as string[] | null,
+  };
+
+  if (typeof window === 'undefined') return fallback;
+
+  try {
+    const saved = window.localStorage.getItem('infographic-settings');
+    if (!saved) return fallback;
+    const settings = JSON.parse(saved);
+    return {
+      isDark: settings.isDark ?? fallback.isDark,
+      showGrid: settings.showGrid ?? fallback.showGrid,
+      customColors: settings.customColors ?? fallback.customColors,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
 function AppContent() {
   const [data, setData] = useState<Record<string, string | number>[] | null>(null);
   const [columns, setColumns] = useState<ColumnInfo[]>([]);
@@ -33,23 +56,11 @@ function AppContent() {
   const [selectedChartType, setSelectedChartType] = useState<ChartType>('bar');
   const [xColumn, setXColumn] = useState<string>('');
   const [yColumn, setYColumn] = useState<string>('');
-  const [isDark, setIsDark] = useState(false);
-  const [showGrid, setShowGrid] = useState(false);
+  const [isDark, setIsDark] = useState(() => readInitialSettings().isDark);
+  const [showGrid, setShowGrid] = useState(() => readInitialSettings().showGrid);
   const [activeTab, setActiveTab] = useState<string>('chart');
-  const [customColors, setCustomColors] = useState<string[] | null>(null);
+  const [customColors, setCustomColors] = useState<string[] | null>(() => readInitialSettings().customColors);
   const chartRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem('infographic-settings');
-      if (saved) {
-        const settings = JSON.parse(saved);
-        if (settings.isDark !== undefined) setIsDark(settings.isDark);
-        if (settings.showGrid !== undefined) setShowGrid(settings.showGrid);
-        if (settings.customColors) setCustomColors(settings.customColors);
-      }
-    } catch {}
-  }, []);
 
   const processData = useCallback((newData: Record<string, string | number>[], name: string) => {
     setData(newData);
@@ -134,9 +145,14 @@ function AppContent() {
       chartType: 'bar', confidence: 0, xColumn: '', yColumn: '',
       reasoning: '', theoryReferences: [], alternatives: [],
     };
-    if (selectedChartType === recommendation.chartType) return recommendation;
-    return {
+    const recommendationWithAxes: ChartRecommendation = {
       ...recommendation,
+      xColumn: xColumn || recommendation.xColumn,
+      yColumn: yColumn || recommendation.yColumn,
+    };
+    if (selectedChartType === recommendation.chartType) return recommendationWithAxes;
+    return {
+      ...recommendationWithAxes,
       chartType: selectedChartType,
       confidence: recommendation.confidence * 0.7,
       reasoning: getOverrideReasoning(selectedChartType, recommendation.chartType),
@@ -145,7 +161,7 @@ function AppContent() {
         'Рекомендуется использовать только для 2-3 секторов (по Кливленду-Макгиллу).',
       ] : recommendation.warnings,
     };
-  }, [recommendation, selectedChartType]);
+  }, [recommendation, selectedChartType, xColumn, yColumn]);
 
   return (
     <div className={`min-h-screen flex flex-col ${isDark ? 'dark' : ''}`}>
@@ -504,7 +520,7 @@ function TheoryReferenceBlock() {
   );
 }
 
-function getOverrideReasoning(selected: ChartType, recommended: ChartType): string {
+function getOverrideReasoning(selected: ChartType, _recommended: ChartType): string {
   const reasons: Record<ChartType, string> = {
     line: 'Линейный график выбран вручную. Оптимален для временных рядов (позиция на общей шкале — Кливленд-Макгилл), но может быть менее информативен для категориальных данных.',
     bar: 'Столбчатая диаграмма выбрана вручную. Универсальный выбор для сравнения категорий (длина — ранг 3 по Кливленду-Макгиллу).',

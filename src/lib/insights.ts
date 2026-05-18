@@ -18,7 +18,6 @@ function linearTrend(values: number[]): { slope: number; intercept: number; r2: 
   const sumY = values.reduce((a, b) => a + b, 0);
   const sumXY = indices.reduce((acc, x, i) => acc + x * values[i], 0);
   const sumX2 = indices.reduce((acc, x) => acc + x * x, 0);
-  const sumY2 = values.reduce((acc, y) => acc + y * y, 0);
 
   const denom = n * sumX2 - sumX * sumX;
   if (denom === 0) return { slope: 0, intercept: sumY / n, r2: 0 };
@@ -155,8 +154,9 @@ export function generateInsights(
           );
 
           const avg = values.reduce((a, b) => a + b, 0) / values.length;
+          const spread = avg !== 0 ? ((maxVal - minVal) / avg * 100).toFixed(1) : '—';
           insights.push(
-            `Среднее значение «${qCol.name}»: ${avg.toFixed(1)}. Разброс: ${((maxVal - minVal) / avg * 100).toFixed(1)}% от среднего.`
+            `Среднее значение «${qCol.name}»: ${avg.toFixed(1)}. Разброс: ${spread}% от среднего.`
           );
         }
       }
@@ -203,8 +203,8 @@ export function generateInsights(
           `Мельчайшая доля: ${((minVal / total) * 100).toFixed(1)}% (${data[minIdx]?.[catCol] ?? `категория ${minIdx + 1}`}).`
         );
 
-        const ratio = maxVal / minVal;
-        if (ratio > 3) {
+        const ratio = minVal > 0 ? maxVal / minVal : null;
+        if (ratio !== null && ratio > 3) {
           insights.push(
             `⚠ Значительный дисбаланс долей: крупнейшая в ${ratio.toFixed(1)} раз больше мельчайшей.`
           );
@@ -256,10 +256,13 @@ export function generateInsights(
     case 'boxplot': {
       for (const qCol of quantitativeCols) {
         if (!qCol.stats) continue;
-
-        const iqr = qCol.stats.q3 - qCol.stats.q1;
+        const q1 = qCol.stats.q1 ?? 0;
+        const q3 = qCol.stats.q3 ?? 0;
+        const median = qCol.stats.median ?? 0;
+        const mean = qCol.stats.mean ?? 0;
+        const iqr = q3 - q1;
         insights.push(
-          `Медиана «${qCol.name}»: ${qCol.stats.median.toFixed(1)}, межквартильный размах (IQR): ${iqr.toFixed(1)}.`
+          `Медиана «${qCol.name}»: ${median.toFixed(1)}, межквартильный размах (IQR): ${iqr.toFixed(1)}.`
         );
 
         if (qCol.stats.outliers && qCol.stats.outliers.length > 0) {
@@ -268,7 +271,7 @@ export function generateInsights(
           );
         }
 
-        const skewness = (qCol.stats.mean - qCol.stats.median) / (iqr || 1);
+        const skewness = (mean - median) / (iqr > 0 ? iqr : 1);
         if (Math.abs(skewness) > 0.5) {
           const direction = skewness > 0 ? 'правосторонняя' : 'левосторонняя';
           insights.push(`Асимметрия распределения «${qCol.name}»: ${direction} (скошенность = ${skewness.toFixed(2)}).`);

@@ -10,10 +10,72 @@ interface FileUploadProps {
 }
 
 /**
- * Компонент загрузки файлов с поддержкой drag-and-drop.
- * Тафти: минимум декоративных элементов, только функциональные.
- * Фью: чистый интерфейс без визуального шума.
+ * Определяет кодировку CSV-файла и возвращает строку.
+ *
+ * Логика:
+ * 1. Если есть BOM (EF BB BF) — это UTF-8 with BOM (часто сохраняет Excel на Windows)
+ * 2. Пробуем UTF-8 без BOM с fatal=true — если успешно, файл UTF-8
+ * 3. Иначе — декодируем как Windows-1251 (типично для русских файлов с Windows)
  */
+function decodeCsvBuffer(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  // UTF-8 BOM: EF BB BF — пропускаем BOM
+  if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
+    return new TextDecoder('utf-8').decode(buffer.slice(3));
+  }
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+  } catch {
+    return new TextDecoder('windows-1251').decode(buffer);
+  }
+}
+
+/** Определяет разделитель CSV по первой строке */
+function detectDelimiter(text: string): ',' | ';' {
+  const firstLine = text.split('\n')[0] ?? '';
+  const commas = (firstLine.match(/,/g) ?? []).length;
+  const semicolons = (firstLine.match(/;/g) ?? []).length;
+  return semicolons > commas ? ';' : ',';
+}
+
+/** Разбивает одну строку CSV с учётом кавычек */
+function splitCsvLine(line: string, delimiter: ',' | ';'): string[] {
+  const result: string[] = [];
+  let current = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') { current += '"'; i++; }
+      else { inQuotes = !inQuotes; }
+    } else if (ch === delimiter && !inQuotes) {
+      result.push(current.trim());
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  result.push(current.trim());
+  return result;
+}
+
+/** Парсит CSV-текст в массив объектов */
+function parseCsv(text: string): Record<string, string>[] {
+  const delimiter = detectDelimiter(text);
+  const lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+  while (lines.length > 0 && lines[lines.length - 1].trim() === '') lines.pop();
+  if (lines.length < 2) return [];
+  const headers = splitCsvLine(lines[0], delimiter);
+  return lines.slice(1).reduce<Record<string, string>[]>((acc, line) => {
+    const values = splitCsvLine(line, delimiter);
+    if (values.every(v => v === '')) return acc;
+    const row: Record<string, string> = {};
+    headers.forEach((h, idx) => { row[h] = values[idx] ?? ''; });
+    acc.push(row);
+    return acc;
+  }, []);
+}
+
 export function FileUpload({ onDataLoaded }: FileUploadProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,13 +98,26 @@ export function FileUpload({ onDataLoaded }: FileUploadProps) {
       const XLSX = await import('xlsx');
 
       const arrayBuffer = await file.arrayBuffer();
-      const workbook = XLSX.read(arrayBuffer, { type: 'array' });
 
-      // Берём первый лист
+      if (ext === 'csv') {
+        // CSV: определяем кодировку и парсим нативно с автоопределением разделителя
+        const csvText = decodeCsvBuffer(arrayBuffer);
+        const jsonData = parseCsv(csvText) as Record<string, string | number>[];
+
+        if (jsonData.length === 0) {
+          setError('Файл пуст или не содержит данных');
+          setIsLoading(false);
+          return;
+        }
+
+        onDataLoaded(jsonData, file.name);
+        return;
+      }
+
+      // XLSX/XLS: бинарный формат, кодировка не нужна
+      const workbook = XLSX.read(arrayBuffer, { type: 'array' });
       const sheetName = workbook.SheetNames[0];
       const worksheet = workbook.Sheets[sheetName];
-
-      // Конвертируем в JSON
       const jsonData = XLSX.utils.sheet_to_json<Record<string, string | number>>(worksheet, {
         defval: '',
       });

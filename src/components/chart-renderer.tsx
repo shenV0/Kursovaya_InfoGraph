@@ -3,14 +3,13 @@
 import React, { useRef, useMemo } from 'react';
 import {
   LineChart, Line, BarChart, Bar, PieChart, Pie, Cell,
-  ScatterChart, Scatter, XAxis, YAxis, CartesianGrid,
-  Tooltip, Legend, ResponsiveContainer, ComposedChart, Area,
-  ReferenceLine, ErrorBar,
+  Scatter, XAxis, YAxis, CartesianGrid,
+  Tooltip, Legend, ResponsiveContainer, ComposedChart,
 } from 'recharts';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Download, AlertTriangle, Info } from 'lucide-react';
+import { Download, AlertTriangle, Info, Activity } from 'lucide-react';
 import type { ChartType, ColumnInfo, ChartRecommendation } from '@/lib/data-analysis';
 import { getTheoryAnnotation } from '@/lib/theory-annotations';
 
@@ -90,6 +89,10 @@ export function ChartRenderer({
     return prepareChartData(data, columns, recommendation);
   }, [data, columns, recommendation]);
 
+  const socioEconomicSummary = useMemo(() => {
+    return buildSocioEconomicSummary(data, columns, recommendation);
+  }, [data, columns, recommendation]);
+
   // Проверка Lie Factor (Тафти)
   const lieFactorWarning = useMemo(() => {
     return checkLieFactor(data, columns, recommendation);
@@ -102,8 +105,8 @@ export function ChartRenderer({
     const xCol = quantitativeCols[0]?.name || recommendation.xColumn;
     const yCol = quantitativeCols[1]?.name || recommendation.yColumn;
     const scatterData = data.map((row) => ({
-      x: Number(row[xCol]) || 0,
-      y: Number(row[yCol]) || 0,
+      x: toNumber(row[xCol]) || 0,
+      y: toNumber(row[yCol]) || 0,
     }));
     const n = scatterData.length;
     if (n < 2) return [];
@@ -152,12 +155,24 @@ export function ChartRenderer({
   const renderLineChart = () => {
     const quantitativeCols = columns.filter(c => c.type === 'quantitative');
     const xCol = recommendation.xColumn;
+    const groupedSeries = recommendation.groupColumn
+      ? Array.from(
+          new Set(
+            data
+              .map((row) => String(row[recommendation.groupColumn!] ?? '').trim())
+              .filter(Boolean)
+          )
+        )
+      : [];
+    const lineSeries = groupedSeries.length > 0
+      ? groupedSeries
+      : quantitativeCols.map((col) => col.name);
 
     return (
       <ResponsiveContainer width="100%" height={400}>
         <LineChart data={chartData} margin={{ top: 10, right: 30, left: 10, bottom: 5 }}>
           {/* Тафти: минимальная сетка — только горизонтальные линии */}
-          {showGrid && <CartesianGrid strokeDasharray="3 3" stroke={gridColor} horizontal vertical={false} />}
+          {showGrid && <CartesianGrid strokeDasharray="3 3" stroke={gridColor} horizontal={true} vertical={false} />}
           <XAxis
             dataKey={xCol}
             tick={{ fontSize: 10, fill: textColor }}
@@ -179,12 +194,13 @@ export function ChartRenderer({
               background: isDark ? '#1F2937' : '#FFFFFF',
             }}
           />
-          {quantitativeCols.length > 1 && <Legend wrapperStyle={{ fontSize: 11 }} />}
-          {quantitativeCols.map((col, idx) => (
+          {lineSeries.length > 1 && <Legend wrapperStyle={{ fontSize: 11 }} />}
+          {lineSeries.map((series, idx) => (
             <Line
-              key={col.name}
+              key={series}
               type="monotone"
-              dataKey={col.name}
+              dataKey={series}
+              name={series}
               stroke={colors[idx]}
               strokeWidth={2}
               dot={{ r: 3, fill: colors[idx] }}
@@ -211,7 +227,7 @@ export function ChartRenderer({
     return (
       <ResponsiveContainer width="100%" height={400}>
         <BarChart data={chartData} margin={{ top: 10, right: 30, left: 10, bottom: 5 }}>
-          {showGrid && <CartesianGrid strokeDasharray="3 3" stroke={gridColor} horizontal vertical={false} />}
+          {showGrid && <CartesianGrid strokeDasharray="3 3" stroke={gridColor} horizontal={true} vertical={false} />}
           <XAxis
             dataKey={xCol}
             tick={{ fontSize: 10, fill: textColor }}
@@ -261,7 +277,7 @@ export function ChartRenderer({
     return (
       <ResponsiveContainer width="100%" height={400}>
         <BarChart data={chartData} margin={{ top: 10, right: 30, left: 10, bottom: 5 }}>
-          {showGrid && <CartesianGrid strokeDasharray="3 3" stroke={gridColor} horizontal vertical={false} />}
+          {showGrid && <CartesianGrid strokeDasharray="3 3" stroke={gridColor} horizontal={true} vertical={false} />}
           <XAxis
             dataKey={xCol}
             tick={{ fontSize: 10, fill: textColor }}
@@ -311,7 +327,7 @@ export function ChartRenderer({
 
     const pieData = data.map((row, idx) => ({
       name: categoricalCol ? String(row[categoricalCol.name]) : `Категория ${idx + 1}`,
-      value: Number(row[quantitativeCol.name]) || 0,
+      value: toNumber(row[quantitativeCol.name]) || 0,
     }));
 
     return (
@@ -365,8 +381,8 @@ export function ChartRenderer({
 
     // Подготовка данных для scatter
     const scatterData = data.map((row) => ({
-      x: Number(row[xCol]) || 0,
-      y: Number(row[yCol]) || 0,
+      x: toNumber(row[xCol]) || 0,
+      y: toNumber(row[yCol]) || 0,
     }));
 
     return (
@@ -439,8 +455,8 @@ export function ChartRenderer({
     const groups = new Map<string, number[]>();
     data.forEach((row) => {
       const key = categoricalCol ? String(row[categoricalCol.name]) : 'Все данные';
-      const val = Number(row[quantitativeCol.name]);
-      if (!isNaN(val)) {
+      const val = toNumber(row[quantitativeCol.name]);
+      if (val !== null && !isNaN(val)) {
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key)!.push(val);
       }
@@ -479,7 +495,7 @@ export function ChartRenderer({
       <div className="w-full">
         <ResponsiveContainer width="100%" height={400}>
           <BarChart data={boxplotData} margin={{ top: 10, right: 30, left: 10, bottom: 5 }}>
-            {showGrid && <CartesianGrid strokeDasharray="3 3" stroke={gridColor} horizontal vertical={false} />}
+            {showGrid && <CartesianGrid strokeDasharray="3 3" stroke={gridColor} horizontal={true} vertical={false} />}
             <XAxis
               dataKey="name"
               tick={{ fontSize: 10, fill: textColor }}
@@ -566,8 +582,8 @@ export function ChartRenderer({
 
     // Сортировка по убыванию (Кайро: функциональный подход)
     const sortedData = [...chartData].sort((a, b) => {
-      const aVal = Number(a[quantitativeCol.name]) || 0;
-      const bVal = Number(b[quantitativeCol.name]) || 0;
+      const aVal = toNumber(a[quantitativeCol.name]) || 0;
+      const bVal = toNumber(b[quantitativeCol.name]) || 0;
       return bVal - aVal;
     });
 
@@ -578,7 +594,7 @@ export function ChartRenderer({
           layout="vertical"
           margin={{ top: 10, right: 30, left: 130, bottom: 5 }}
         >
-          {showGrid && <CartesianGrid strokeDasharray="3 3" stroke={gridColor} horizontal={false} vertical />}
+          {showGrid && <CartesianGrid strokeDasharray="3 3" stroke={gridColor} horizontal={false} vertical={true} />}
           <XAxis
             type="number"
             tick={{ fontSize: 10, fill: textColor }}
@@ -659,6 +675,9 @@ export function ChartRenderer({
         )}
 
         {/* График */}
+        {socioEconomicSummary && (
+          <SocioEconomicSummaryPanel summary={socioEconomicSummary} isDark={isDark} />
+        )}
         <div className="w-full">
           {renderChart()}
         </div>
@@ -686,6 +705,236 @@ export function ChartRenderer({
 // Вспомогательные функции
 // ============================================================
 
+interface SocioEconomicSummary {
+  title: string;
+  note: string;
+  cards: {
+    label: string;
+    value: string;
+    note: string;
+    tone: 'neutral' | 'good' | 'warning';
+  }[];
+}
+
+function SocioEconomicSummaryPanel({
+  summary,
+}: {
+  summary: SocioEconomicSummary;
+  isDark: boolean;
+}) {
+  return (
+    <div className="mb-4 rounded-md border bg-muted/25 p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-1.5 text-xs font-medium">
+          <Activity className="h-3.5 w-3.5 text-primary" />
+          Социально-экономическая инфографика
+        </div>
+        <Badge variant="secondary" className="text-[10px] font-normal">
+          учебная апробация
+        </Badge>
+      </div>
+
+      <p className="mt-1 text-xs text-muted-foreground">{summary.title}</p>
+
+      <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+        {summary.cards.map((card) => (
+          <div key={card.label} className="min-h-[82px] rounded-md border bg-background/70 p-3">
+            <p className="text-[10px] uppercase text-muted-foreground">{card.label}</p>
+            <p className={`mt-1 text-lg font-semibold ${summaryToneClass(card.tone)}`}>
+              {card.value}
+            </p>
+            <p className="mt-1 text-[11px] leading-snug text-muted-foreground">{card.note}</p>
+          </div>
+        ))}
+      </div>
+
+      <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">{summary.note}</p>
+    </div>
+  );
+}
+
+function summaryToneClass(tone: SocioEconomicSummary['cards'][number]['tone']): string {
+  if (tone === 'good') return 'text-green-600 dark:text-green-400';
+  if (tone === 'warning') return 'text-orange-600 dark:text-orange-400';
+  return 'text-foreground';
+}
+
+function buildSocioEconomicSummary(
+  data: Record<string, string | number>[],
+  columns: ColumnInfo[],
+  recommendation: ChartRecommendation
+): SocioEconomicSummary | null {
+  const metricCol =
+    columns.find((col) => col.name === recommendation.yColumn && isSocioEconomicMetric(col.name)) ||
+    columns.find((col) => col.type === 'quantitative' && isSocioEconomicMetric(col.name));
+
+  if (!metricCol || data.length === 0) return null;
+
+  const values = data
+    .map((row) => ({ row, value: toNumber(row[metricCol.name]) }))
+    .filter((item): item is { row: Record<string, string | number>; value: number } => item.value !== null);
+
+  if (values.length === 0) return null;
+
+  const unit = metricUnit(metricCol.name);
+  const average = values.reduce((sum, item) => sum + item.value, 0) / values.length;
+  const minItem = values.reduce((min, item) => (item.value < min.value ? item : min), values[0]);
+  const maxItem = values.reduce((max, item) => (item.value > max.value ? item : max), values[0]);
+  const timeCol = columns.find((col) => col.type === 'temporal')?.name;
+  const spread = maxItem.value - minItem.value;
+
+  const cards: SocioEconomicSummary['cards'] = [
+    {
+      label: 'Среднее',
+      value: formatMetric(average, unit),
+      note: `по ${values.length} наблюдениям`,
+      tone: 'neutral',
+    },
+    {
+      label: 'Минимум',
+      value: formatMetric(minItem.value, unit),
+      note: rowLabel(minItem.row, columns, recommendation),
+      tone: isUnemploymentMetric(metricCol.name) ? 'good' : 'neutral',
+    },
+    {
+      label: 'Максимум',
+      value: formatMetric(maxItem.value, unit),
+      note: rowLabel(maxItem.row, columns, recommendation),
+      tone: isUnemploymentMetric(metricCol.name) ? 'warning' : 'neutral',
+    },
+  ];
+
+  if (timeCol) {
+    const byTime = new Map<string, { label: string; sortValue: number | string; values: number[] }>();
+
+    values.forEach(({ row, value }) => {
+      const label = String(row[timeCol] ?? '');
+      const item = byTime.get(label) ?? {
+        label,
+        sortValue: toNumber(row[timeCol]) ?? label,
+        values: [],
+      };
+      item.values.push(value);
+      byTime.set(label, item);
+    });
+
+    const timeline = Array.from(byTime.values()).sort((a, b) =>
+      compareAxisValues(a.sortValue, b.sortValue)
+    );
+
+    if (timeline.length >= 2) {
+      const first = timeline[0];
+      const last = timeline[timeline.length - 1];
+      const firstAverage = first.values.reduce((sum, value) => sum + value, 0) / first.values.length;
+      const lastAverage = last.values.reduce((sum, value) => sum + value, 0) / last.values.length;
+      const change = lastAverage - firstAverage;
+
+      cards.push({
+        label: 'Изменение',
+        value: `${change > 0 ? '+' : ''}${formatMetric(change, unit)}`,
+        note: `${first.label} -> ${last.label}, среднее по группам`,
+        tone: isUnemploymentMetric(metricCol.name)
+          ? change <= 0 ? 'good' : 'warning'
+          : 'neutral',
+      });
+    }
+  }
+
+  if (cards.length < 4) {
+    cards.push({
+      label: 'Разброс',
+      value: formatMetric(spread, unit),
+      note: 'между минимумом и максимумом',
+      tone: spread > average ? 'warning' : 'neutral',
+    });
+  }
+
+  return {
+    title: prettifyMetricName(metricCol.name),
+    cards: cards.slice(0, 4),
+    note: isUnemploymentMetric(metricCol.name)
+      ? 'Уровень безработицы - это процент внутри каждой территории или периода, а не часть единого целого. Поэтому корректные формы здесь: линия для динамики, столбцы для сравнения регионов и boxplot для распределения; круговая диаграмма создала бы ложную интерпретацию.'
+      : 'Панель показывает первичные ориентиры для социально-экономического показателя: среднее, экстремальные значения и изменение или разброс. Эти значения помогают читать график вместе с контекстом данных.',
+  };
+}
+
+function isSocioEconomicMetric(name: string): boolean {
+  return /безработиц|занятост|бедност|инфляц|зарплат|доход|ваканс|ввп|врп|населен|молодеж|социаль|эконом/i.test(name);
+}
+
+function isUnemploymentMetric(name: string): boolean {
+  return /безработиц/i.test(name);
+}
+
+function metricUnit(name: string): string {
+  if (/%|проц/i.test(name)) return '%';
+  if (/тыс/i.test(name)) return ' тыс.';
+  if (/млрд/i.test(name)) return ' млрд';
+  return '';
+}
+
+function prettifyMetricName(name: string): string {
+  return name.replace(/_/g, ' ');
+}
+
+function formatMetric(value: number, unit: string): string {
+  return `${value.toFixed(Math.abs(value) >= 10 ? 1 : 2)}${unit}`;
+}
+
+function rowLabel(
+  row: Record<string, string | number>,
+  columns: ColumnInfo[],
+  recommendation: ChartRecommendation
+): string {
+  const labels = [
+    recommendation.groupColumn,
+    columns.find((col) => col.type === 'categorical')?.name,
+    columns.find((col) => col.type === 'temporal')?.name,
+  ]
+    .filter((name): name is string => Boolean(name))
+    .filter((name, index, arr) => arr.indexOf(name) === index)
+    .map((name) => row[name])
+    .filter((value) => value !== undefined && value !== null)
+    .map(String);
+
+  return labels.length > 0 ? labels.join(', ') : 'наблюдение';
+}
+
+function toNumber(value: string | number | null | undefined): number | null {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (value === null || value === undefined) return null;
+
+  const normalized = String(value)
+    .trim()
+    .replace('%', '')
+    .replace(/\s+/g, '')
+    .replace(/\.(?=\d{3}(\D|$))/g, '')
+    .replace(',', '.');
+  if (normalized === '') return null;
+
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function sortRowsByAxis(
+  rows: Record<string, string | number>[],
+  axis: string
+): Record<string, string | number>[] {
+  return [...rows].sort((a, b) => compareAxisValues(a[axis], b[axis]));
+}
+
+function compareAxisValues(a: string | number, b: string | number): number {
+  const aNumber = toNumber(a);
+  const bNumber = toNumber(b);
+  if (aNumber !== null && bNumber !== null) return aNumber - bNumber;
+
+  const aDate = Date.parse(String(a));
+  const bDate = Date.parse(String(b));
+  if (!Number.isNaN(aDate) && !Number.isNaN(bDate)) return aDate - bDate;
+
+  return String(a).localeCompare(String(b), 'ru');
+}
+
 /**
  * Подготовка данных для Recharts
  * Бертен: корректное преобразование данных в визуальные переменные
@@ -695,12 +944,30 @@ function prepareChartData(
   columns: ColumnInfo[],
   recommendation: ChartRecommendation
 ): Record<string, string | number>[] {
+  if (recommendation.chartType === 'line' && recommendation.groupColumn) {
+    const groupedRows = new Map<string, Record<string, string | number>>();
+
+    data.forEach((row) => {
+      const xValue = row[recommendation.xColumn];
+      const groupValue = String(row[recommendation.groupColumn!] ?? 'Без группы');
+      const yValue = toNumber(row[recommendation.yColumn]);
+      if (xValue === undefined || yValue === null) return;
+
+      const key = String(xValue);
+      const groupedRow = groupedRows.get(key) ?? { [recommendation.xColumn]: xValue };
+      groupedRow[groupValue] = yValue;
+      groupedRows.set(key, groupedRow);
+    });
+
+    return sortRowsByAxis(Array.from(groupedRows.values()), recommendation.xColumn);
+  }
+
   return data.map((row) => {
     const newRow: Record<string, string | number> = {};
     for (const [key, value] of Object.entries(row)) {
       const col = columns.find((c) => c.name === key);
       if (col?.type === 'quantitative') {
-        newRow[key] = Number(value) || 0;
+        newRow[key] = toNumber(value) || 0;
       } else {
         newRow[key] = value;
       }

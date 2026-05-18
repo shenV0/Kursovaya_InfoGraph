@@ -26,6 +26,62 @@ interface ComparisonModeProps {
 const COLORS_PRIMARY = '#2C3E50';
 const COLORS_SECONDARY = '#E67E22';
 
+function decodeCsvBuffer(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  // UTF-8 BOM: EF BB BF — пропускаем BOM
+  if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
+    return new TextDecoder('utf-8').decode(buffer.slice(3));
+  }
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+  } catch {
+    return new TextDecoder('windows-1251').decode(buffer);
+  }
+}
+
+function detectDelimiter(text: string): ',' | ';' {
+  const firstLine = text.split('\n')[0] ?? '';
+  const commas = (firstLine.match(/,/g) ?? []).length;
+  const semicolons = (firstLine.match(/;/g) ?? []).length;
+  return semicolons > commas ? ';' : ',';
+}
+
+function splitCsvLine(line: string, delimiter: ',' | ';'): string[] {
+  const result: string[] = [];
+  let current = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') { current += '"'; i++; }
+      else { inQuotes = !inQuotes; }
+    } else if (ch === delimiter && !inQuotes) {
+      result.push(current.trim());
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  result.push(current.trim());
+  return result;
+}
+
+function parseCsv(text: string): Record<string, string>[] {
+  const delimiter = detectDelimiter(text);
+  const lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+  while (lines.length > 0 && lines[lines.length - 1].trim() === '') lines.pop();
+  if (lines.length < 2) return [];
+  const headers = splitCsvLine(lines[0], delimiter);
+  return lines.slice(1).reduce<Record<string, string>[]>((acc, line) => {
+    const values = splitCsvLine(line, delimiter);
+    if (values.every(v => v === '')) return acc;
+    const row: Record<string, string> = {};
+    headers.forEach((h, idx) => { row[h] = values[idx] ?? ''; });
+    acc.push(row);
+    return acc;
+  }, []);
+}
+
 /**
  * Режим сравнения двух файлов.
  * Разные стили линий (сплошная/пунктирная) помогают увидеть разницу трендов.
@@ -45,7 +101,22 @@ export function ComparisonMode({ isDark }: ComparisonModeProps) {
     try {
       const XLSX = await import('xlsx');
       const arrayBuffer = await file.arrayBuffer();
-      const workbook = XLSX.read(arrayBuffer, { type: 'array' });
+      const ext = file.name.split('.').pop()?.toLowerCase();
+      let workbook;
+      if (ext === 'csv') {
+        const csvText = decodeCsvBuffer(arrayBuffer);
+        const jsonData = parseCsv(csvText) as Record<string, string | number>[];
+        if (jsonData.length === 0) return;
+        const columnsMap: Record<string, (string | number | null)[]> = {};
+        for (const key of Object.keys(jsonData[0])) {
+          columnsMap[key] = jsonData.map((row) => row[key] as string | number | null);
+        }
+        const columns = analyzeColumns(columnsMap);
+        const recommendation = recommendChart(columns);
+        setter({ data: jsonData, columns, recommendation, name: file.name });
+        return;
+      }
+      workbook = XLSX.read(arrayBuffer, { type: 'array' });
       const sheetName = workbook.SheetNames[0];
       const worksheet = workbook.Sheets[sheetName];
       const jsonData = XLSX.utils.sheet_to_json<Record<string, string | number>>(worksheet, { defval: '' });
@@ -201,7 +272,7 @@ function ComparisonChartView({
   return (
     <ResponsiveContainer width="100%" height={300}>
       <LineChart data={mergedData} margin={{ top: 10, right: 30, left: 10, bottom: 5 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke={gridColor} horizontal vertical={false} />
+        <CartesianGrid strokeDasharray="3 3" stroke={gridColor} horizontal={true} vertical={false} />
         <XAxis dataKey="index" tick={{ fontSize: 10, fill: textColor }} tickLine={false} />
         <YAxis tick={{ fontSize: 10, fill: textColor }} tickLine={false} domain={[0, 'auto']} />
         <Tooltip

@@ -153,7 +153,9 @@ function isNumeric(value: string | number | null): boolean {
     const trimmed = value.trim();
     if (trimmed === '') return false;
     // Поддержка чисел с разделителями: 1,000.5 или 1.000,5
-    const normalized = trimmed.replace(/,/g, '');
+    const normalized = trimmed
+      .replace(/\.(\d{3})/g, '$1') // убираем точку-разделитель тысяч (европейский)
+      .replace(/,/g, '.');          // заменяем запятую-десятичный на точку
     return !isNaN(Number(normalized)) && isFinite(Number(normalized));
   }
   return false;
@@ -168,8 +170,10 @@ function parseNumeric(value: string | number | null): number | null {
   if (typeof value === 'string') {
     const trimmed = value.trim();
     if (trimmed === '') return null;
-    // Удаляем запятые-разделители тысяч
-    const normalized = trimmed.replace(/,/g, '');
+    // Удаляем разделители тысяч и нормализуем десятичный разделитель
+    const normalized = trimmed
+      .replace(/\.(\d{3})/g, '$1')
+      .replace(/,/g, '.');
     const num = Number(normalized);
     return !isNaN(num) && isFinite(num) ? num : null;
   }
@@ -204,10 +208,13 @@ function isDateLike(value: string | number | null): boolean {
     return !isNaN(Date.parse(str));
   }
 
-  // Европейский формат: DD.MM.YYYY или DD/MM/YYYY
-  if (/^\d{1,2}[./]\d{1,2}[./]\d{2,4}$/.test(str)) {
-    const parsed = Date.parse(str.replace(/[./]/g, '-'));
-    return !isNaN(parsed);
+  // Европейский формат: DD.MM.YYYY или DD/MM/YYYY → переставляем в YYYY-MM-DD
+  const euMatch = str.match(/^(\d{1,2})[./](\d{1,2})[./](\d{2,4})$/);
+  if (euMatch) {
+    const [, d, m, y] = euMatch;
+    const fullYear = y.length === 2 ? '20' + y : y;
+    const iso = `${fullYear}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+    return !isNaN(Date.parse(iso));
   }
 
   // Месяцы: Jan 15, 2024 / January 2024 / 15 Jan 2024
@@ -247,6 +254,16 @@ function parseDate(value: string | number | null): Date | null {
   if (value === null || value === undefined) return null;
   const str = typeof value === 'number' ? String(value) : String(value).trim();
   if (str === '') return null;
+
+  // Европейский формат DD.MM.YYYY / DD/MM/YYYY — переставляем в ISO до парсинга
+  const euMatch = str.match(/^(\d{1,2})[./](\d{1,2})[./](\d{2,4})$/);
+  if (euMatch) {
+    const [, d, m, y] = euMatch;
+    const fullYear = y.length === 2 ? '20' + y : y;
+    const iso = `${fullYear}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+    const parsed = Date.parse(iso);
+    return !isNaN(parsed) ? new Date(parsed) : null;
+  }
 
   const parsed = Date.parse(str);
   return !isNaN(parsed) ? new Date(parsed) : null;
@@ -337,6 +354,22 @@ export function detectColumnType(
     const allIntegers = numericValues.every(
       (v) => Math.abs(v - Math.round(v)) < 1e-10
     );
+    const minNumeric = Math.min(...numericValues);
+    const maxNumeric = Math.max(...numericValues);
+
+    /*
+     * Отдельные годы часто приходят из CSV/Excel как числа: 2019, 2020, 2021.
+     * Для курсового прототипа это важно, потому что социально-экономические
+     * ряды по безработице описываются именно через столбец "год".
+     */
+    if (
+      allIntegers &&
+      minNumeric >= 1900 &&
+      maxNumeric <= 2100 &&
+      uniqueNumeric <= 200
+    ) {
+      return 'temporal';
+    }
 
     if (uniqueRatio > 0.9 && allIntegers) {
       /*
@@ -451,7 +484,7 @@ export function detectColumnType(
    * - Строки короткие (средняя длина ≤ 30 символов)
    * - Строки не похожи на коды/UUID (нет цифро-буквенных паттернов)
    */
-  if (uniqueRatio >= 0.5) {
+  {
     const stringValues = nonNullValues.map((v) => String(v).trim());
     const avgLength = stringValues.reduce((s, v) => s + v.length, 0) / stringValues.length;
 
@@ -910,6 +943,7 @@ export function recommendChart(columns: ColumnInfo[]): ChartRecommendation {
      */
     const xCol = temporal[0];
     const yCol = quantitative[0];
+    const groupCol = categorical[0];
 
     // Корректировка уверенности
     if (xCol.totalValues < 5) {
@@ -924,8 +958,11 @@ export function recommendChart(columns: ColumnInfo[]): ChartRecommendation {
       confidence: Math.max(0.3, Math.min(1, confidence)),
       xColumn: xCol.name,
       yColumn: yCol.name,
+      groupColumn: groupCol?.name,
       reasoning:
-        'Линейный график оптимален для временных рядов: позиция точек на общей шкале обеспечивает наивысшую точность восприятия (Кливленд-Макгилл, ранг 1), а соединительная линия создаёт непрерывный контур, обрабатываемый параллельно зрительной системой (Уэр).',
+        groupCol
+          ? 'Линейный график оптимален для временных рядов с группировкой: время сохраняет хронологический порядок, а отдельные линии по категориям позволяют сравнить разные траектории показателя. Позиция точек на общей шкале обеспечивает наивысшую точность восприятия (Кливленд-Макгилл, ранг 1), а соединительная линия создаёт непрерывный контур, обрабатываемый параллельно зрительной системой (Уэр).'
+          : 'Линейный график оптимален для временных рядов: позиция точек на общей шкале обеспечивает наивысшую точность восприятия (Кливленд-Макгилл, ранг 1), а соединительная линия создаёт непрерывный контур, обрабатываемый параллельно зрительной системой (Уэр).',
       theoryReferences: [
         'Кливленд-Макгилл: позиция на общей шкале (ранг 1 — максимальная точность)',
         'Бертен: время — упорядоченная переменная, позиция — естественное кодирование',
@@ -1297,8 +1334,10 @@ export function recommendChart(columns: ColumnInfo[]): ChartRecommendation {
 
   // ==========================================================================
   // Паттерн 6: Время + несколько количественных → line (мульти-линейный)
+  // Этот паттерн обрабатывается в паттерне 1 (temporal + quantitative),
+  // но оставлен для явного документирования логики groupColumn.
   // ==========================================================================
-  if (temporal.length >= 1 && quantitative.length >= 2) {
+  if (false && temporal.length >= 1 && quantitative.length >= 2) {
     /*
      * Мульти-линейный график для временных рядов с несколькими переменными.
      *
@@ -1428,7 +1467,7 @@ export function recommendChart(columns: ColumnInfo[]): ChartRecommendation {
     reasoning:
       'Недостаточно данных для точной рекомендации. По Кайро: визуализация должна быть функциональной — если данные не соответствуют паттерну, лучше уточнить выбор вручную. Столбчатая диаграмма — наиболее универсальный fallback (Фью).',
     theoryReferences: [
-      'Кайро: функциональный подход — честность优于误导',
+      'Кайро: функциональный подход — честность важнее красоты',
       'Фью: bar chart — наиболее универсальный тип диаграммы',
     ],
     warnings: [
